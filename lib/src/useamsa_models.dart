@@ -1,18 +1,28 @@
 class AmsaConfig {
-    String publicKey;
+  String publicKey;
 
-    AmsaConfig({ required this.publicKey });
+  AmsaConfig({required this.publicKey});
 }
 
 class OpenCallParams {
-    int queueId;
-    String? callerEmail;
-    String? callerName;
-    Map<dynamic, dynamic>? callerMetadata;
+  int queueId;
+  String? callerEmail;
+  String? callerName;
+  Map<dynamic, dynamic>? callerMetadata;
 
-    OpenCallParams({ required this.queueId, this.callerEmail, this.callerName, this.callerMetadata });
+  OpenCallParams({
+    required this.queueId,
+    this.callerEmail,
+    this.callerName,
+    this.callerMetadata,
+  });
 
-    Map<String, dynamic> toJson() => {'queueId': queueId, 'callerEmail': callerEmail, 'callerName': callerName, 'callerMetadata': callerMetadata};
+  Map<String, dynamic> toJson() => {
+    'queueId': queueId,
+    'callerEmail': callerEmail,
+    'callerName': callerName,
+    'callerMetadata': callerMetadata,
+  };
 }
 
 class CallEvents {
@@ -21,15 +31,27 @@ class CallEvents {
   final void Function(CallCloseEvent payload)? onClose;
   final void Function(CallErrorEvent payload)? onError;
 
-  const CallEvents({ this.onStart, this.onEnd, this.onClose, this.onError });
+  const CallEvents({this.onStart, this.onEnd, this.onClose, this.onError});
 }
 
 class CallStartedEvent {
-    int callId;
-    int callerId;
-    int queueId;
+  int callId;
+  int callerId;
+  int queueId;
 
-    CallStartedEvent({ required this.callId, required this.callerId, required this.queueId });
+  CallStartedEvent({
+    required this.callId,
+    required this.callerId,
+    required this.queueId,
+  });
+
+  factory CallStartedEvent.fromJson(Map<String, dynamic> json) {
+    return CallStartedEvent(
+      callId: json['callId'] as int,
+      callerId: json['callerId'] as int,
+      queueId: json['queueId'] as int,
+    );
+  }
 }
 
 enum CallEndedEventStatus {
@@ -45,14 +67,32 @@ enum CallEndedEventStatus {
 }
 
 class CallEndedEvent {
-    int callId;
-    int callerId;
-    int agentId;
-    int queueId;
-    int durationSeconds;
-    final CallEndedEventStatus endedBy;
+  int callId;
+  int callerId;
+  int agentId;
+  int queueId;
+  int durationSeconds;
+  final CallEndedEventStatus endedBy;
 
-    CallEndedEvent({ required this.callId, required this.callerId, required this.agentId, required this.queueId, required this.durationSeconds, required this.endedBy });
+  CallEndedEvent({
+    required this.callId,
+    required this.callerId,
+    required this.agentId,
+    required this.queueId,
+    required this.durationSeconds,
+    required this.endedBy,
+  });
+
+  factory CallEndedEvent.fromJson(Map<String, dynamic> json) {
+    return CallEndedEvent(
+      callId: json['callId'] as int,
+      callerId: json['callerId'] as int,
+      agentId: json['agentId'] as int,
+      queueId: json['queueId'] as int,
+      durationSeconds: json['durationSeconds'] as int,
+      endedBy: CallEndedEventStatus.fromString(json['endedBy'] as String),
+    );
+  }
 }
 
 enum CallErrorEventStatus {
@@ -72,14 +112,32 @@ enum CallErrorEventStatus {
 }
 
 class CallErrorEvent {
-    int? callId;
-    int? callerId;
-    int? agentId;
-    int? queueId;
-    final CallErrorEventStatus code;
-    String message;
+  int? callId;
+  int? callerId;
+  int? agentId;
+  int? queueId;
+  final CallErrorEventStatus code;
+  String message;
 
-    CallErrorEvent({ this.callId, this.callerId, this.agentId, this.queueId, required this.code, required this.message });
+  CallErrorEvent({
+    this.callId,
+    this.callerId,
+    this.agentId,
+    this.queueId,
+    required this.code,
+    required this.message,
+  });
+
+  factory CallErrorEvent.fromJson(Map<String, dynamic> json) {
+    return CallErrorEvent(
+      callId: json['callId'] as int,
+      callerId: json['callerId'] as int,
+      agentId: json['agentId'] as int,
+      queueId: json['queueId'] as int,
+      code: CallErrorEventStatus.fromString(json['code'] as String),
+      message: json['message'] as String,
+    );
+  }
 }
 
 enum CallCloseEventStatus {
@@ -97,27 +155,52 @@ enum CallCloseEventStatus {
 }
 
 class CallCloseEvent {
-    int? callId;
-    int? callerId;
-    int? agentId;
-    int? queueId;
-    final CallCloseEventStatus status;
+  int? callId;
+  int? callerId;
+  int? agentId;
+  int? queueId;
+  final CallCloseEventStatus status;
 
-    CallCloseEvent({ this.callId, this.callerId, this.agentId, this.queueId, required this.status });
+  CallCloseEvent({
+    this.callId,
+    this.callerId,
+    this.agentId,
+    this.queueId,
+    required this.status,
+  });
+
+  factory CallCloseEvent.fromJson(Map<String, dynamic> json) {
+    return CallCloseEvent(
+      callId: json['callId'] as int,
+      callerId: json['callerId'] as int,
+      agentId: json['agentId'] as int,
+      queueId: json['queueId'] as int,
+      status: CallCloseEventStatus.fromString(json['status'] as String),
+    );
+  }
 }
 
 class AvailabilityResult {
-    bool isAvailable;
-    int waitTimeInMinutes;
+  bool isAvailable;
+  int waitTimeInMinutes;
 
-    AvailabilityResult({ required this.isAvailable, required this.waitTimeInMinutes });
+  AvailabilityResult({
+    required this.isAvailable,
+    required this.waitTimeInMinutes,
+  });
 }
 
 class AmsaContextValue {
-    bool isOpen;
-    final Future<void> Function(OpenCallParams params, [CallEvents? events]) openCall;
-    final Future<void> Function() closeCall;
-    final Future<AvailabilityResult> Function() getAvailability;
+  bool isOpen;
+  final Future<void> Function(OpenCallParams params, [CallEvents? events])
+  openCall;
+  final Future<void> Function() closeCall;
+  final Future<AvailabilityResult> Function() getAvailability;
 
-    AmsaContextValue({ required this.isOpen, required this.openCall, required this.closeCall, required this.getAvailability });
+  AmsaContextValue({
+    required this.isOpen,
+    required this.openCall,
+    required this.closeCall,
+    required this.getAvailability,
+  });
 }

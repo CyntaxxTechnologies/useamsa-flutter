@@ -1,12 +1,9 @@
 import 'dart:collection';
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:useamsa_flutter/src/useamsa_models.dart';
-
-import 'useamsa_event.dart';
 
 const String amsaConnectUrl = 'https://call.useamsa.com';
 const String amsaSourceConnection = 'amsa-connect';
@@ -16,15 +13,15 @@ const String amsaVersion = '1.0.0';
 class AmsaWebView extends StatefulWidget {
   final String publicKey;
   final OpenCallParams params;
-  final Function(AmsaEvent) onEvent;
+  final CallEvents events;
   final VoidCallback onClosed;
 
   const AmsaWebView({
     super.key,
     required this.publicKey,
     required this.params,
-    required this.onEvent,
     required this.onClosed,
+    required this.events
   });
 
   @override
@@ -73,9 +70,7 @@ class _AmsaWebViewState extends State<AmsaWebView> {
         child: Stack(
           children: [
             InAppWebView(
-              initialUrlRequest: URLRequest(
-                url: WebUri(amsaConnectUrl),
-              ),
+              initialUrlRequest: URLRequest(url: WebUri(amsaConnectUrl)),
 
               initialUserScripts: UnmodifiableListView(initialScripts),
 
@@ -126,8 +121,7 @@ class _AmsaWebViewState extends State<AmsaWebView> {
                 }
 
                 // Only allow Amsa's calling domain.
-                if (uri.host == 'call.useamsa.com' &&
-                    uri.scheme == 'https') {
+                if (uri.host == 'call.useamsa.com' && uri.scheme == 'https') {
                   return NavigationActionPolicy.ALLOW;
                 }
 
@@ -135,14 +129,29 @@ class _AmsaWebViewState extends State<AmsaWebView> {
               },
             ),
 
-            if (isLoading)
-              const Center(
-                child: CircularProgressIndicator(),
-              ),
+            if (isLoading) const Center(child: CircularProgressIndicator()),
           ],
         ),
       ),
     );
+  }
+
+  void onStart(CallStartedEvent payload) {
+      widget.events.onStart?.call(payload);
+  }
+
+  void onEnd(CallEndedEvent payload) {
+      widget.events.onEnd?.call(payload);
+  }
+
+  void onClose(CallCloseEvent payload) {
+      widget.events.onClose?.call(payload);
+      _close();
+  }
+
+  void onError(CallErrorEvent payload) {
+      widget.events.onError?.call(payload);
+      _close();
   }
 
   void _handleMessage(String rawMessage) {
@@ -158,44 +167,27 @@ class _AmsaWebViewState extends State<AmsaWebView> {
           break;
 
         case 'call:start':
-          widget.onEvent(
-            AmsaEvent(
-              type: 'CALL_STARTED',
-              payload: Map<String, dynamic>.from(
-                message['payload'] ?? {},
-              ),
-            ),
-          );
+          final data = Map<String, dynamic>.from(message['payload'] ?? {});
+          final event = CallStartedEvent.fromJson(data);
+          onStart(event);
           break;
 
         case 'call:end':
-          widget.onEvent(
-            AmsaEvent(
-              type: 'CALL_ENDED',
-              payload: Map<String, dynamic>.from(
-                message['payload'] ?? {},
-              ),
-            ),
-          );
+          final data = Map<String, dynamic>.from(message['payload'] ?? {});
+          final event = CallEndedEvent.fromJson(data);
+          onEnd(event);
           break;
 
         case 'call:error':
-          widget.onEvent(
-            AmsaEvent(
-              type: 'CALL_ERROR',
-              payload: Map<String, dynamic>.from(
-                message['payload'] ?? {},
-              ),
-            ),
-          );
+          final data = Map<String, dynamic>.from(message['payload'] ?? {});
+          final event = CallErrorEvent.fromJson(data);
+          onError(event);
           break;
 
         case 'call:close':
-          widget.onEvent(
-            AmsaEvent(type: 'CALL_CLOSED'),
-          );
-
-          _close();
+          final data = Map<String, dynamic>.from(message['payload'] ?? {});
+          final event = CallCloseEvent.fromJson(data);
+          onClose(event);
           break;
       }
     } catch (e) {
@@ -215,7 +207,8 @@ class _AmsaWebViewState extends State<AmsaWebView> {
     };
 
     await controller?.evaluateJavascript(
-      source: '''
+      source:
+          '''
         window.dispatchEvent(
           new MessageEvent('message', {
             data: ${jsonEncode(payload)},

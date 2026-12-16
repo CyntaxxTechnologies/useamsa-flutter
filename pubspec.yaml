@@ -2,6 +2,8 @@ name: useamsa_flutter
 description: "Official Amsa Flutter SDK"
 version: 1.0.0
 homepage: https://github.com/CyntaxxTechnologies/useamsa-flutter.git
+repository: https://github.com/CyntaxxTechnologies/useamsa-flutter
+issue_tracker: https://github.com/CyntaxxTechnologies/useamsa-flutter/issues
 
 environment:
   sdk: ^3.8.0
@@ -12,6 +14,8 @@ dependencies:
     sdk: flutter
   flutter_inappwebview: ^6.1.5
   material_ui: ^1.14.0
+  permission_handler: ^11.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

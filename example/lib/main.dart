@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:useamsa_flutter/useamsa_flutter.dart';
 
 void main() {
@@ -10,9 +10,7 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: const HomePage(),
-    );
+    return MaterialApp(home: const HomePage());
   }
 }
 
@@ -30,21 +28,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-    amsa = Amsa(
-      publicKey: 'pk_1a2euhJmEKS1bod1OBtw8G2L0W4Hmh9l',
-    );
-
-    amsa.onCallStarted.listen((event) {
-      debugPrint('CALL STARTED: ${event.payload}');
-    });
-
-    amsa.onCallEnded.listen((event) {
-      debugPrint('CALL ENDED: ${event.payload}');
-    });
-
-    amsa.onError.listen((event) {
-      debugPrint('CALL ERROR: ${event.payload}');
-    });
+    amsa = Amsa(publicKey: 'pk_1a2euhJmEKS1bod1OBtw8G2L0W4Hmh9l');
   }
 
   @override
@@ -63,7 +47,9 @@ class _HomePageState extends State<HomePage> {
               await amsa.openCall(
                 context: context,
                 params: OpenCallParams(queueId: 2),
-                // events
+                events: CallEvents(
+                  onClose: (payload) => debugPrint('Call ${payload.callId} started'),
+                )
               );
             } catch (e) {
               debugPrint('Amsa error: $e');
