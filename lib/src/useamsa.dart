@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:http/http.dart' as http;
+
 import 'package:useamsa_flutter/src/useamsa_models.dart';
 
 import 'useamsa_webview.dart';
@@ -80,6 +83,38 @@ class Amsa extends ChangeNotifier {
         );
       ''',
     );
+  }
+
+  /// Requests the website to end the active call.
+  Future<AvailabilityResult> getAvailability() async {
+    final url = Uri.parse(
+      'https://cloud.useamsa.com/api/v1/business/availability',
+    );
+
+    try {
+      final response = await http
+          .get(
+            url,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $publicKey',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        return AvailabilityResult.fromJson(decoded);
+      } else {
+        throw Exception(
+          'AMSA API Error (${response.statusCode}): ${response.body}',
+        );
+      }
+    } on TimeoutException {
+      throw Exception('Request to AMSA timed out after 15 seconds.');
+    } on http.ClientException catch (e) {
+      throw Exception('Network error while contacting AMSA: ${e.message}');
+    }
   }
 
   /// Releases SDK resources.

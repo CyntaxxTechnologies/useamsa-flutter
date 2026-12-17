@@ -163,7 +163,7 @@ if (availability.isAvailable) {
 | Field | Type | Description |
 | --- | --- | --- |
 | `isAvailable` | `bool` | Whether an agent can take the call. |
-| `waitTimeInMinutes` | `int` | Estimated wait time in minutes. |
+| `waitTimeInSeconds` | `int` | Estimated wait time in seconds. |
 
 ## Events
 

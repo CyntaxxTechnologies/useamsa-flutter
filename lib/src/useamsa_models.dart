@@ -182,12 +182,19 @@ class CallCloseEvent {
 
 class AvailabilityResult {
   bool isAvailable;
-  int waitTimeInMinutes;
+  int waitTimeInSeconds;
 
   AvailabilityResult({
     required this.isAvailable,
-    required this.waitTimeInMinutes,
+    required this.waitTimeInSeconds,
   });
+
+  factory AvailabilityResult.fromJson(Map<String, dynamic> json) {
+    return AvailabilityResult(
+      isAvailable: json['isAvailable'] as bool,
+      waitTimeInSeconds: json['waitTimeInSeconds'] as int,
+    );
+  }
 }
 
 class AmsaContextValue {
