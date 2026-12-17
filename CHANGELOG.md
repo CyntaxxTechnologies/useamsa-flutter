@@ -7,3 +7,7 @@
 
 * Implemented getAvailability method.
 * Updated GetAvailabilityResult to reflect server changes.
+
+## 1.0.2
+
+* Updated README.md

@@ -306,7 +306,7 @@ class CallButton extends StatelessWidget {
 ## Support
 
 - Website: [useamsa.com](https://useamsa.com)
-- Issues: open an issue on the [GitHub repository](https://github.com/your-org/amsa_flutter/issues)
+- Issues: open an issue on the [GitHub repository](https://github.com/CyntaxxTechnologies/amsa_flutter/issues)
 
 ## License
 
