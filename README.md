@@ -1,4 +1,4 @@
-# amsa_flutter
+# useamsa_flutter
 
 Add browser-based voice calls to your Flutter app with [Amsa](https://useamsa.com).
 
@@ -17,7 +17,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  amsa_flutter: ^1.0.0
+  useamsa_flutter: ^1.1.0
 ```
 
 Then run:
@@ -40,29 +40,15 @@ Add these permissions to `android/app/src/main/AndroidManifest.xml`, above the `
 <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
 ```
 
+The package asks for the microphone when a call is opened, so you do not need to ask yourself.
+
 ### iOS
 
-Add a microphone usage description to `ios/Runner/Info.plist`. Without it, iOS crashes the app when the microphone is requested.
+Add a microphone usage description to `ios/Runner/Info.plist`. Without it, iOS crashes the app when the microphone is requested. The system asks the person when the call first uses it.
 
 ```xml
 <key>NSMicrophoneUsageDescription</key>
 <string>Microphone access is needed to make calls.</string>
-```
-
-Then enable the microphone permission macro in `ios/Podfile`, inside `post_install`:
-
-```ruby
-post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    flutter_additional_ios_build_settings(target)
-    target.build_configurations.each do |config|
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
-        '$(inherited)',
-        'PERMISSION_MICROPHONE=1',
-      ]
-    end
-  end
-end
 ```
 
 **Requirements:** iOS 15+ is recommended for in-app microphone permission handling. Calls must be tested on a **real device**, because simulators and some emulators have unreliable microphone input.
@@ -70,20 +56,20 @@ end
 ## Quick start
 
 ```dart
-import 'package:amsa_flutter/amsa_flutter.dart';
+import 'package:useamsa_flutter/useamsa_flutter.dart';
 
 final amsa = Amsa(publicKey: 'YOUR_PUBLIC_KEY');
 
 ElevatedButton(
   onPressed: () async {
     await amsa.openCall(
-      context,
-      OpenCallParams(
+      context: context,
+      params: OpenCallParams(
         queueId: 12,
         callerName: 'Ada Lovelace',
         callerEmail: 'ada@example.com',
       ),
-      CallEvents(
+      events: CallEvents(
         onStart: (e) => debugPrint('Call ${e.callId} started'),
         onEnd: (e) => debugPrint('Call ended after ${e.durationSeconds}s'),
         onError: (e) => debugPrint('Error ${e.code.value}: ${e.message}'),
@@ -106,26 +92,28 @@ final amsa = Amsa(publicKey: 'YOUR_PUBLIC_KEY');
 
 | Member | Type | Description |
 | --- | --- | --- |
-| `isOpen` | `bool` | `true` while the call webview is open, `false` otherwise. |
-| `openCall(context, params, events)` | `Future<void>` | Opens the webview and starts the call. |
-| `closeCall()` | `Future<void>` | Ends the call and closes the webview. |
-| `getAvailability()` | `Future<AvailabilityResult>` | Checks whether the business is available. |
+| `openCall({context, params, events})` | `Future<void>` | Opens the call screen. Completes when it has closed. |
+| `endCall()` | `Future<void>` | Ends the call and closes the call screen. |
+| `getAvailability()` | `Future<AvailabilityResult>` | Checks whether the business is open for calls. |
+| `dispose()` | `Future<void>` | Releases the object when you no longer need it. |
 
 ### `openCall`
 
 ```dart
-Future<void> openCall(
-  BuildContext context,
-  OpenCallParams params, [
-  CallEvents? events,
-]);
+Future<void> openCall({
+  required BuildContext context,
+  required OpenCallParams params,
+  required CallEvents events,
+});
 ```
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `context` | `BuildContext` | Used to present the call webview. |
 | `params` | `OpenCallParams` | Who is calling and which queue to join. |
-| `events` | `CallEvents?` | Optional callbacks for call events. |
+| `events` | `CallEvents` | Callbacks for call events. Pass `const CallEvents()` if you need none. |
+
+Throws a `StateError` if a call is already open.
 
 #### `OpenCallParams`
 
@@ -136,17 +124,19 @@ Future<void> openCall(
 | `callerName` | `String?` | No | The caller's display name. |
 | `callerMetadata` | `Map<dynamic, dynamic>?` | No | Any extra data you want attached to the caller. Must be JSON-encodable. |
 
-### `closeCall`
+### `endCall`
 
-Ends the active call and closes the webview.
+Closes the call screen, which disconnects the caller and ends the call. `onClose` receives `dismissed`.
 
 ```dart
-await amsa.closeCall();
+await amsa.endCall();
 ```
+
+Throws a `StateError` if no call is open. The person you are calling may see the call for up to 30 seconds more, because the server first waits in case the connection comes back.
 
 ### `getAvailability`
 
-Checks whether your business is currently available. Use it to decide whether to show a call button.
+Checks whether your business is currently open for calls. Use it to decide whether to show a call button.
 
 ```dart
 final availability = await amsa.getAvailability();
@@ -162,8 +152,8 @@ if (availability.isAvailable) {
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `isAvailable` | `bool` | Whether an agent can take the call. |
-| `waitTimeInSeconds` | `int` | Estimated wait time in seconds. |
+| `isAvailable` | `bool` | Whether the business is open for calls. |
+| `waitTimeInSeconds` | `int` | The usual wait in seconds. |
 
 ## Events
 
@@ -201,11 +191,11 @@ Fired when the call ends.
 | `durationSeconds` | `int` | Length of the call. |
 | `endedBy` | `CallEndedEventStatus` | Who or what ended the call. |
 
-`CallEndedEventStatus` values: `caller`, `agent`, `connectionLost`.
+`CallEndedEventStatus` values: `caller`, `agent`, `connectionLost`, `unknown`.
 
 ### `onClose` → `CallCloseEvent`
 
-Fired when the call webview closes, whether or not a call took place.
+Fired once when the call screen closes, whether or not a call took place. If it closes because of an error, `onError` is fired instead.
 
 | Field | Type |
 | --- | --- |
@@ -222,12 +212,13 @@ Fired when the call webview closes, whether or not a call took place.
 | `completed` | The call finished normally. |
 | `abandoned` | The caller left before an agent answered. |
 | `failed` | The call failed. |
-| `dismissed` | The caller closed the screen. |
+| `dismissed` | The screen was closed with the back button or `endCall`. |
 | `unavailable` | No agent was available. |
+| `unknown` | A value this version does not know. |
 
 ### `onError` → `CallErrorEvent`
 
-Fired when something goes wrong.
+Fired when something goes wrong. The call screen closes, or does not open.
 
 | Field | Type |
 | --- | --- |
@@ -247,7 +238,7 @@ Fired when something goes wrong.
 | `unavailable` | The business is unavailable. |
 | `connectionFailed` | The call could not be connected. |
 | `network` | A network problem occurred. |
-| `permissionNotGranted` | Microphone permission was denied. |
+| `permissionNotGranted` | Android: microphone permission was denied, so no call was opened. |
 | `unknown` | An unexpected error occurred. |
 
 Each status enum has a `value` property with the raw string (for example `CallErrorEventStatus.invalidKey.value == 'INVALID_KEY'`).
@@ -266,16 +257,16 @@ class CallButton extends StatelessWidget {
     if (!availability.isAvailable) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No agents are available right now.')),
+        const SnackBar(content: Text('We are closed right now.')),
       );
       return;
     }
 
     if (!context.mounted) return;
     await amsa.openCall(
-      context,
-      OpenCallParams(queueId: 12),
-      CallEvents(
+      context: context,
+      params: OpenCallParams(queueId: 12),
+      events: CallEvents(
         onError: (e) {
           if (e.code == CallErrorEventStatus.permissionNotGranted) {
             // Ask the user to enable the microphone in Settings
@@ -297,7 +288,7 @@ class CallButton extends StatelessWidget {
 
 ## Troubleshooting
 
-- **No microphone prompt, or `permissionNotGranted`:** check the Android permissions, the iOS `NSMicrophoneUsageDescription`, and the Podfile macro above. Then confirm the user hasn't denied access in system settings.
+- **No microphone prompt, or `permissionNotGranted`:** check the Android permissions and the iOS `NSMicrophoneUsageDescription` above. Then confirm the user hasn't denied access in system settings.
 - **`invalidKey`:** confirm the `publicKey` matches the one in your Amsa dashboard.
 - **`originNotAllowed`:** the key isn't allowed for this app. Check your allowed origins in the Amsa dashboard.
 - **No audio on a simulator or emulator:** test on a real device.
@@ -306,7 +297,7 @@ class CallButton extends StatelessWidget {
 ## Support
 
 - Website: [useamsa.com](https://useamsa.com)
-- Issues: open an issue on the [GitHub repository](https://github.com/CyntaxxTechnologies/amsa_flutter/issues)
+- Issues: open an issue on the [GitHub repository](https://github.com/CyntaxxTechnologies/useamsa-flutter/issues)
 
 ## License
 

@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:useamsa_flutter/src/useamsa_models.dart';
 
@@ -13,9 +14,10 @@ class Amsa extends ChangeNotifier {
   final String publicKey;
   final String callUrl = "https://call.useamsa.com";
 
-  InAppWebViewController? _webViewController;
+  Route<void>? _callRoute;
 
   bool _callOpen = false;
+  bool _endRequested = false;
   bool _disposed = false;
 
   Amsa({required this.publicKey}) {
@@ -25,6 +27,12 @@ class Amsa extends ChangeNotifier {
   }
 
   /// Starts a call and opens the full-screen calling interface.
+  ///
+  /// On Android this first asks for the microphone. If the person refuses,
+  /// [CallEvents.onError] receives [CallErrorEventStatus.permissionNotGranted]
+  /// and no call is opened.
+  ///
+  /// Completes when the call screen has closed.
   Future<void> openCall({
     required BuildContext context,
     required OpenCallParams params,
@@ -42,50 +50,104 @@ class Amsa extends ChangeNotifier {
       throw StateError('Invalid BuildContext.');
     }
 
+    final navigator = Navigator.of(context);
+
     _callOpen = true;
+    _endRequested = false;
+
+    // The app hears once why the screen closed, however it was closed.
+    var closeReported = false;
+
+    void reportClose(CallCloseEvent payload) {
+      if (closeReported) return;
+      closeReported = true;
+      events.onClose?.call(payload);
+    }
+
+    void reportError(CallErrorEvent payload) {
+      if (closeReported) return;
+      closeReported = true;
+      events.onError?.call(payload);
+    }
 
     try {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
+      if (!await _microphoneAllowed()) {
+        reportError(
+          CallErrorEvent(
+            code: CallErrorEventStatus.permissionNotGranted,
+            message: 'Microphone permission is required.',
+          ),
+        );
+        return;
+      }
+
+      // The app may have ended the call or gone away during the prompt.
+      if (!_endRequested && !_disposed && navigator.mounted) {
+        final route = MaterialPageRoute<void>(
           fullscreenDialog: true,
           builder: (_) => AmsaWebView(
             publicKey: publicKey,
             params: params,
-            events: events,
-            onClosed: () {
-              _webViewController = null;
-            },
+            events: CallEvents(
+              onStart: events.onStart,
+              onEnd: events.onEnd,
+              onClose: reportClose,
+              onError: reportError,
+            ),
+            onClosed: _closeScreen,
           ),
-        ),
-      );
+        );
+
+        _callRoute = route;
+        await navigator.push<void>(route);
+      }
+
+      // Closed with the back button or endCall, so the page reported nothing.
+      reportClose(CallCloseEvent(status: CallCloseEventStatus.dismissed));
     } finally {
-      _webViewController = null;
+      _callRoute = null;
       _callOpen = false;
     }
   }
 
-  /// Requests the website to end the active call.
+  /// Ends the call and closes the call screen.
+  ///
+  /// Closing the screen disconnects the caller, and the server then ends the
+  /// call. [CallEvents.onClose] receives [CallCloseEventStatus.dismissed].
+  ///
+  /// Throws a [StateError] if no call is open.
   Future<void> endCall() async {
-    final controller = _webViewController;
-
-    if (!_callOpen || controller == null) {
+    if (!_callOpen) {
       throw StateError('There is no active call.');
     }
 
-    await controller.evaluateJavascript(
-      source: '''
-        window.dispatchEvent(
-          new CustomEvent('useamsa:command', {
-            detail: {
-              type: 'END_CALL'
-            }
-          })
-        );
-      ''',
-    );
+    _endRequested = true;
+    _closeScreen();
   }
 
-  /// Requests the website to end the active call.
+  /// Closes the call screen only, never a page the app has opened around it.
+  void _closeScreen() {
+    final route = _callRoute;
+    final navigator = route?.navigator;
+
+    if (route == null || navigator == null || !route.isActive) return;
+
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
+  }
+
+  /// Android web views cannot ask for the microphone themselves. On iOS the
+  /// system asks when the call page first uses it.
+  Future<bool> _microphoneAllowed() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
+
+    return (await Permission.microphone.request()).isGranted;
+  }
+
+  /// Checks whether the business is open for calls, and the usual wait.
   Future<AvailabilityResult> getAvailability() async {
     final url = Uri.parse(
       'https://cloud.useamsa.com/api/v1/business/availability',

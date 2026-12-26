@@ -8,12 +8,14 @@ import 'package:useamsa_flutter/src/useamsa_models.dart';
 const String amsaConnectUrl = 'https://call.useamsa.com';
 const String amsaSourceConnection = 'amsa-connect';
 const String amsaSourceSdk = 'useamsa_flutter';
-const String amsaVersion = '1.0.0';
+const String amsaVersion = '1.1.0';
 
 class AmsaWebView extends StatefulWidget {
   final String publicKey;
   final OpenCallParams params;
   final CallEvents events;
+
+  /// Called when the call page is finished and the screen should close.
   final VoidCallback onClosed;
 
   const AmsaWebView({
@@ -21,7 +23,7 @@ class AmsaWebView extends StatefulWidget {
     required this.publicKey,
     required this.params,
     required this.onClosed,
-    required this.events
+    required this.events,
   });
 
   @override
@@ -137,21 +139,28 @@ class _AmsaWebViewState extends State<AmsaWebView> {
   }
 
   void onStart(CallStartedEvent payload) {
-      widget.events.onStart?.call(payload);
+    widget.events.onStart?.call(payload);
   }
 
   void onEnd(CallEndedEvent payload) {
-      widget.events.onEnd?.call(payload);
+    widget.events.onEnd?.call(payload);
   }
 
+  // The screen closes even if the app's own callback throws.
   void onClose(CallCloseEvent payload) {
+    try {
       widget.events.onClose?.call(payload);
-      _close();
+    } finally {
+      widget.onClosed();
+    }
   }
 
   void onError(CallErrorEvent payload) {
+    try {
       widget.events.onError?.call(payload);
-      _close();
+    } finally {
+      widget.onClosed();
+    }
   }
 
   void _handleMessage(String rawMessage) {
@@ -161,31 +170,32 @@ class _AmsaWebViewState extends State<AmsaWebView> {
       if (message is! Map<String, dynamic>) return;
       if (message['source'] != amsaSourceConnection) return;
 
+      final payload = message['payload'];
+      final data = payload is Map<String, dynamic>
+          ? payload
+          : <String, dynamic>{};
+
       switch (message['type']) {
         case 'ready':
           _sendInitMessage();
           break;
 
         case 'call:start':
-          final data = Map<String, dynamic>.from(message['payload'] ?? {});
           final event = CallStartedEvent.fromJson(data);
           onStart(event);
           break;
 
         case 'call:end':
-          final data = Map<String, dynamic>.from(message['payload'] ?? {});
           final event = CallEndedEvent.fromJson(data);
           onEnd(event);
           break;
 
         case 'call:error':
-          final data = Map<String, dynamic>.from(message['payload'] ?? {});
           final event = CallErrorEvent.fromJson(data);
           onError(event);
           break;
 
         case 'call:close':
-          final data = Map<String, dynamic>.from(message['payload'] ?? {});
           final event = CallCloseEvent.fromJson(data);
           onClose(event);
           break;
@@ -218,17 +228,5 @@ class _AmsaWebViewState extends State<AmsaWebView> {
         );
       ''',
     );
-  }
-
-  void _close() {
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.onClosed();
-    super.dispose();
   }
 }

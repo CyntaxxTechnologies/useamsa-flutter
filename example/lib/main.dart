@@ -48,8 +48,11 @@ class _HomePageState extends State<HomePage> {
                 context: context,
                 params: OpenCallParams(queueId: 2),
                 events: CallEvents(
-                  onClose: (payload) => debugPrint('Call ${payload.callId} started'),
-                )
+                  onClose: (payload) =>
+                      debugPrint('Call closed: ${payload.status.value}'),
+                  onError: (payload) =>
+                      debugPrint('${payload.code.value}: ${payload.message}'),
+                ),
               );
             } catch (e) {
               debugPrint('Amsa error: $e');

@@ -1,6 +1,6 @@
 name: useamsa_flutter
 description: "Official Amsa Flutter SDK"
-version: 1.0.2
+version: 1.1.0
 homepage: https://github.com/CyntaxxTechnologies/useamsa-flutter.git
 repository: https://github.com/CyntaxxTechnologies/useamsa-flutter
 issue_tracker: https://github.com/CyntaxxTechnologies/useamsa-flutter/issues
@@ -20,6 +20,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_inappwebview_platform_interface: ^1.3.0
   flutter_lints: ^6.0.0
 
 # For information on the generic Dart part of this file, see the

@@ -47,9 +47,9 @@ class CallStartedEvent {
 
   factory CallStartedEvent.fromJson(Map<String, dynamic> json) {
     return CallStartedEvent(
-      callId: json['callId'] as int,
-      callerId: json['callerId'] as int,
-      queueId: json['queueId'] as int,
+      callId: (json['callId'] as num).toInt(),
+      callerId: (json['callerId'] as num).toInt(),
+      queueId: (json['queueId'] as num).toInt(),
     );
   }
 }
@@ -57,13 +57,20 @@ class CallStartedEvent {
 enum CallEndedEventStatus {
   caller('CALLER'),
   agent('AGENT'),
-  connectionLost('CONNECTION_LOST');
+  connectionLost('CONNECTION_LOST'),
+
+  /// A value this version of the SDK does not know.
+  unknown('UNKNOWN');
 
   final String value;
   const CallEndedEventStatus(this.value);
 
-  static CallEndedEventStatus fromString(String s) =>
-      CallEndedEventStatus.values.firstWhere((l) => l.value == s);
+  /// Returns [unknown] for a missing or unrecognised value.
+  static CallEndedEventStatus fromString(String? s) =>
+      CallEndedEventStatus.values.firstWhere(
+        (l) => l.value == s,
+        orElse: () => CallEndedEventStatus.unknown,
+      );
 }
 
 class CallEndedEvent {
@@ -85,12 +92,12 @@ class CallEndedEvent {
 
   factory CallEndedEvent.fromJson(Map<String, dynamic> json) {
     return CallEndedEvent(
-      callId: json['callId'] as int,
-      callerId: json['callerId'] as int,
-      agentId: json['agentId'] as int,
-      queueId: json['queueId'] as int,
-      durationSeconds: json['durationSeconds'] as int,
-      endedBy: CallEndedEventStatus.fromString(json['endedBy'] as String),
+      callId: (json['callId'] as num).toInt(),
+      callerId: (json['callerId'] as num).toInt(),
+      agentId: (json['agentId'] as num).toInt(),
+      queueId: (json['queueId'] as num).toInt(),
+      durationSeconds: (json['durationSeconds'] as num).toInt(),
+      endedBy: CallEndedEventStatus.fromString(json['endedBy'] as String?),
     );
   }
 }
@@ -107,8 +114,12 @@ enum CallErrorEventStatus {
   final String value;
   const CallErrorEventStatus(this.value);
 
-  static CallErrorEventStatus fromString(String s) =>
-      CallErrorEventStatus.values.firstWhere((l) => l.value == s);
+  /// Returns [unknown] for a missing or unrecognised value.
+  static CallErrorEventStatus fromString(String? s) =>
+      CallErrorEventStatus.values.firstWhere(
+        (l) => l.value == s,
+        orElse: () => CallErrorEventStatus.unknown,
+      );
 }
 
 class CallErrorEvent {
@@ -130,12 +141,12 @@ class CallErrorEvent {
 
   factory CallErrorEvent.fromJson(Map<String, dynamic> json) {
     return CallErrorEvent(
-      callId: json['callId'] as int,
-      callerId: json['callerId'] as int,
-      agentId: json['agentId'] as int,
-      queueId: json['queueId'] as int,
-      code: CallErrorEventStatus.fromString(json['code'] as String),
-      message: json['message'] as String,
+      callId: (json['callId'] as num?)?.toInt(),
+      callerId: (json['callerId'] as num?)?.toInt(),
+      agentId: (json['agentId'] as num?)?.toInt(),
+      queueId: (json['queueId'] as num?)?.toInt(),
+      code: CallErrorEventStatus.fromString(json['code'] as String?),
+      message: json['message'] as String? ?? 'Something went wrong.',
     );
   }
 }
@@ -145,13 +156,20 @@ enum CallCloseEventStatus {
   abandoned('ABANDONED'),
   failed('FAILED'),
   dismissed('DISMISSED'),
-  unavailable('UNAVAILABLE');
+  unavailable('UNAVAILABLE'),
+
+  /// A value this version of the SDK does not know.
+  unknown('UNKNOWN');
 
   final String value;
   const CallCloseEventStatus(this.value);
 
-  static CallCloseEventStatus fromString(String s) =>
-      CallCloseEventStatus.values.firstWhere((l) => l.value == s);
+  /// Returns [unknown] for a missing or unrecognised value.
+  static CallCloseEventStatus fromString(String? s) =>
+      CallCloseEventStatus.values.firstWhere(
+        (l) => l.value == s,
+        orElse: () => CallCloseEventStatus.unknown,
+      );
 }
 
 class CallCloseEvent {
@@ -171,17 +189,20 @@ class CallCloseEvent {
 
   factory CallCloseEvent.fromJson(Map<String, dynamic> json) {
     return CallCloseEvent(
-      callId: json['callId'] as int,
-      callerId: json['callerId'] as int,
-      agentId: json['agentId'] as int,
-      queueId: json['queueId'] as int,
-      status: CallCloseEventStatus.fromString(json['status'] as String),
+      callId: (json['callId'] as num?)?.toInt(),
+      callerId: (json['callerId'] as num?)?.toInt(),
+      agentId: (json['agentId'] as num?)?.toInt(),
+      queueId: (json['queueId'] as num?)?.toInt(),
+      status: CallCloseEventStatus.fromString(json['status'] as String?),
     );
   }
 }
 
 class AvailabilityResult {
+  /// Whether the business is open for calls.
   bool isAvailable;
+
+  /// The usual wait, rounded to a whole second.
   int waitTimeInSeconds;
 
   AvailabilityResult({
@@ -189,10 +210,17 @@ class AvailabilityResult {
     required this.waitTimeInSeconds,
   });
 
+  /// Reads the server's reply: `{ data: { isOpen, waitTimeInSeconds } }`.
   factory AvailabilityResult.fromJson(Map<String, dynamic> json) {
+    final data = json['data'];
+
+    if (data is! Map || data['isOpen'] is! bool) {
+      throw const FormatException('Unexpected availability reply from AMSA.');
+    }
+
     return AvailabilityResult(
-      isAvailable: json['isAvailable'] as bool,
-      waitTimeInSeconds: json['waitTimeInSeconds'] as int,
+      isAvailable: data['isOpen'] as bool,
+      waitTimeInSeconds: (data['waitTimeInSeconds'] as num? ?? 0).round(),
     );
   }
 }
