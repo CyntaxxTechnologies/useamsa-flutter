@@ -17,7 +17,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  useamsa_flutter: ^1.1.0
+  useamsa_flutter: ^1.2.0
 ```
 
 Then run:
@@ -102,7 +102,7 @@ final amsa = Amsa(publicKey: 'YOUR_PUBLIC_KEY');
 ```dart
 Future<void> openCall({
   required BuildContext context,
-  required OpenCallParams params,
+  OpenCallParams? params,
   required CallEvents events,
 });
 ```
@@ -110,7 +110,7 @@ Future<void> openCall({
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `context` | `BuildContext` | Used to present the call webview. |
-| `params` | `OpenCallParams` | Who is calling and which queue to join. |
+| `params` | `OpenCallParams?` | Optional. Who is calling and which queue to call. |
 | `events` | `CallEvents` | Callbacks for call events. Pass `const CallEvents()` if you need none. |
 
 Throws a `StateError` if a call is already open.
@@ -119,10 +119,20 @@ Throws a `StateError` if a call is already open.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `queueId` | `int` | Yes | The queue the call is routed to. |
+| `queueId` | `int?` | No | The queue to call. Leave it out to let the caller choose. |
 | `callerEmail` | `String?` | No | The caller's email address. |
 | `callerName` | `String?` | No | The caller's display name. |
 | `callerMetadata` | `Map<dynamic, dynamic>?` | No | Any extra data you want attached to the caller. Must be JSON-encodable. |
+
+#### Choosing a queue
+
+- **Name a queue** to send the caller straight to it, for example from a "Billing help" button. If that queue is paused or deleted, the caller is offered your other queues.
+- **Leave `queueId` out** for a general button. With several queues, the caller chooses what the call is about. With one queue, they go straight to it.
+
+```dart
+OpenCallParams(callerName: 'Ada Lovelace') // The caller chooses, and your agent sees their name
+OpenCallParams(queueId: 12) // Straight to queue 12
+```
 
 ### `endCall`
 

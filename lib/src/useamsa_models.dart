@@ -5,20 +5,23 @@ class AmsaConfig {
 }
 
 class OpenCallParams {
-  int queueId;
+  /// The queue to call. Leave it out to let the caller choose.
+  ///
+  /// With only one queue, they go straight to it.
+  int? queueId;
   String? callerEmail;
   String? callerName;
   Map<dynamic, dynamic>? callerMetadata;
 
   OpenCallParams({
-    required this.queueId,
+    this.queueId,
     this.callerEmail,
     this.callerName,
     this.callerMetadata,
   });
 
   Map<String, dynamic> toJson() => {
-    'queueId': queueId,
+    if (queueId != null) 'queueId': queueId,
     'callerEmail': callerEmail,
     'callerName': callerName,
     'callerMetadata': callerMetadata,

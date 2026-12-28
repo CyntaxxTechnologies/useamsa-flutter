@@ -22,3 +22,9 @@
 * Added an `unknown` value to `CallEndedEventStatus` and `CallCloseEventStatus`, used for values this version does not know. If you `switch` over them, add a case for it.
 * Closing the call screen no longer closes a page of your app by mistake.
 * Corrected the README: package name, `openCall` arguments, and `endCall`.
+
+## 1.2.0
+
+* `queueId` is now optional. Leave it out and callers choose a queue, or go straight to the only one. Calls that name a queue work as before.
+* `params` is now optional in `openCall`.
+* `OpenCallParams.queueId` is now `int?`. If your code reads it back, allow for null.

@@ -133,14 +133,18 @@ void main() {
     tearDown(() => debugDefaultTargetPlatformOverride = null);
 
     /// Opens the call screen from a page of the app.
-    Future<void> open(WidgetTester tester, {CallEvents? events}) async {
+    Future<void> open(
+      WidgetTester tester, {
+      CallEvents? events,
+      OpenCallParams? params,
+    }) async {
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: Text('App home'))),
       );
       amsa
           .openCall(
             context: tester.element(find.text('App home')),
-            params: OpenCallParams(queueId: 1),
+            params: params,
             events:
                 events ??
                 CallEvents(
@@ -151,6 +155,33 @@ void main() {
           .then((_) => log.add('done'));
       await settle(tester);
     }
+
+    /// What the call page is told when it says it is ready.
+    Future<Map<String, dynamic>> sentParams(WidgetTester tester) async {
+      webView.send('ready', {});
+      await settle(tester);
+      final data = RegExp(
+        r'data: (\{.*\}),\n',
+      ).firstMatch(webView.scripts.single)!;
+      return jsonDecode(data.group(1)!)['payload']['params'];
+    }
+
+    testWidgets('names the queue when the app does', (tester) async {
+      await open(tester, params: OpenCallParams(queueId: 12));
+      expect((await sentParams(tester))['queueId'], 12);
+    });
+
+    testWidgets('names no queue when the app leaves it out', (tester) async {
+      await open(tester, params: OpenCallParams(callerName: 'Ada'));
+      final params = await sentParams(tester);
+      expect(params.containsKey('queueId'), isFalse);
+      expect(params['callerName'], 'Ada');
+    });
+
+    testWidgets('opens without any params', (tester) async {
+      await open(tester);
+      expect((await sentParams(tester)).containsKey('queueId'), isFalse);
+    });
 
     testWidgets('closes when the caller leaves before an answer', (
       tester,
@@ -273,6 +304,9 @@ Future<void> settle(WidgetTester tester) async {
 class _FakeWebViewPlatform extends InAppWebViewPlatform {
   late JavaScriptHandlerCallback _handler;
 
+  /// What was run inside the page.
+  final List<String> scripts = [];
+
   void send(String type, Map<String, dynamic> payload) {
     _handler([
       jsonEncode({'source': 'amsa-connect', 'type': type, 'payload': payload}),
@@ -341,4 +375,10 @@ class _FakeController extends PlatformInAppWebViewController {
     required String handlerName,
     required Function callback,
   }) => _platform._handler = callback as JavaScriptHandlerCallback;
+
+  @override
+  Future<dynamic> evaluateJavascript({
+    required String source,
+    ContentWorld? contentWorld,
+  }) async => _platform.scripts.add(source);
 }

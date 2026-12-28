@@ -32,10 +32,13 @@ class Amsa extends ChangeNotifier {
   /// [CallEvents.onError] receives [CallErrorEventStatus.permissionNotGranted]
   /// and no call is opened.
   ///
+  /// Without a [OpenCallParams.queueId] in [params], a business with several
+  /// queues lets the caller choose one.
+  ///
   /// Completes when the call screen has closed.
   Future<void> openCall({
     required BuildContext context,
-    required OpenCallParams params,
+    OpenCallParams? params,
     required CallEvents events,
   }) async {
     if (_disposed) {
@@ -87,7 +90,7 @@ class Amsa extends ChangeNotifier {
           fullscreenDialog: true,
           builder: (_) => AmsaWebView(
             publicKey: publicKey,
-            params: params,
+            params: params ?? OpenCallParams(),
             events: CallEvents(
               onStart: events.onStart,
               onEnd: events.onEnd,

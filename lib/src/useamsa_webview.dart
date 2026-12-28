@@ -8,7 +8,7 @@ import 'package:useamsa_flutter/src/useamsa_models.dart';
 const String amsaConnectUrl = 'https://call.useamsa.com';
 const String amsaSourceConnection = 'amsa-connect';
 const String amsaSourceSdk = 'useamsa_flutter';
-const String amsaVersion = '1.1.0';
+const String amsaVersion = '1.2.0';
 
 class AmsaWebView extends StatefulWidget {
   final String publicKey;
